@@ -1,0 +1,21 @@
+defaults:
+  - dataset: manga109
+  - model: none
+  - trainer: none
+  - logger: wandb
+  - _self_
+
+project:
+  name: manga-detector-experiments
+  seed: 42
+
+output_root: outputs
+
+hydra:
+  job:
+    chdir: false
+  run:
+    dir: ${output_root}/${now:%Y-%m-%d}/${now:%H-%M-%S-%f}
+  sweep:
+    dir: ${output_root}/multirun/${now:%Y-%m-%d}/${now:%H-%M-%S-%f}
+    subdir: ${hydra.job.num}

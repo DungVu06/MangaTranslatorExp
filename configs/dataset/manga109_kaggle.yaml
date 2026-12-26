@@ -1,0 +1,6 @@
+defaults:
+  - manga109
+  - _self_
+
+root: /kaggle/input/datasets/yorha06/manga109
+version: unknown

@@ -1,0 +1,7 @@
+root: data/manga109
+version: local
+images: ${dataset.root}/data/raw/images
+train_annotations: ${dataset.root}/data/processed/train_coco.json
+val_annotations: ${dataset.root}/data/processed/val_coco.json
+test_annotations: ${dataset.root}/data/processed/test_coco.json
+num_workers: 2
