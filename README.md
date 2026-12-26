@@ -53,6 +53,12 @@ python -m src.wandb_results --experiment EXP-03
 
 `--experiment` dùng thư mục của lượt chạy mới nhất. Để gửi lại một lượt khác, truyền đường dẫn `metrics.json` trực tiếp. Nếu lượt mới nhất bị dừng trước khi chấm xong, cần có báo cáo của lượt đã hoàn tất để gửi số test.
 
+Nếu file local đã mất, truyền đường dẫn run, URL của run hoặc link `wandb-summary.json`. Lệnh đọc các số test trong file W&B và khôi phục History của chính run đó.
+
+```bash
+python -m src.wandb_results --wandb-run ENTITY/PROJECT/RUN_ID
+```
+
 ## Thêm detector đầu tiên
 
 - Tạo `configs/model/<model>.yaml` với tên model, trọng số khởi tạo và kích thước input.

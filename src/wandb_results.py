@@ -1,8 +1,10 @@
-"""Publish final metrics or backfill them from a completed run report."""
+"""Publish final metrics or backfill them from a local report or W&B Summary."""
 import argparse
 import json
+from math import isfinite
 from pathlib import Path
 import re
+from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 
@@ -17,10 +19,56 @@ def _final_metrics(report):
     return metrics
 
 
-def log_final_results(run, report):
-    metrics = _final_metrics(report)
+def _publish_metrics(run, metrics, gpu):
     run.log(metrics)
-    run.summary.update({**metrics, "gpu": report["gpu"]})
+    run.summary.update({**metrics, **({"gpu": gpu} if gpu is not None else {})})
+
+
+def log_final_results(run, report):
+    _publish_metrics(run, _final_metrics(report), report["gpu"])
+
+
+def _run_path(reference):
+    url = urlsplit(reference)
+    parts = url.path.strip("/").split("/")
+    if not url.scheme and not url.netloc and len(parts) == 3 and all(parts):
+        return "/".join(parts)
+    if url.scheme == "https" and url.netloc:
+        if parts[-2:] == ["files", "wandb-summary.json"]:
+            parts = parts[:-2]
+        if len(parts) == 5 and parts[0] == "wandb":
+            parts = parts[1:]
+        if len(parts) == 4 and parts[2] == "runs" and all(parts):
+            return "/".join([parts[0], parts[1], parts[3]])
+    raise ValueError("Expected entity/project/run_id, a W&B run URL, or its wandb-summary.json link.")
+
+
+def _local_report_path(args, parser):
+    if not args.experiment:
+        return args.report
+    if not re.fullmatch(r"EXP-\d+", args.experiment):
+        parser.error("--experiment must be an ID such as EXP-03.")
+    runs = args.output_root / args.experiment
+    latest_run = max((path for path in runs.glob("*/*") if path.is_dir()), default=None)
+    if latest_run is None:
+        parser.error(f"No local run directory under {runs}.")
+    return latest_run / "metrics.json"
+
+
+def _read_remote_summary(run):
+    with TemporaryDirectory() as directory:
+        with run.file("wandb-summary.json").download(root=directory) as file:
+            summary = json.load(file)
+
+    final_fields = {"train_wall_hours", "val/map50_95", "val/map50", "val/recall_text"}
+    metrics = {
+        name: value
+        for name, value in summary.items()
+        if (name.startswith("test/") or name in final_fields)
+        and type(value) in (int, float)
+        and isfinite(value)
+    }
+    return metrics, summary.get("gpu")
 
 
 def main():
@@ -28,41 +76,45 @@ def main():
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("report", nargs="?", type=Path, help="Path to the completed run's metrics.json")
     target.add_argument("--experiment", type=str.upper, help="Experiment ID, for example EXP-03")
+    target.add_argument("--wandb-run", help="W&B run path, run URL, or wandb-summary.json link")
     parser.add_argument("--output-root", type=Path, default=Path("/kaggle/working/manga-runs"))
     args = parser.parse_args()
-    report_path = args.report
-    if args.experiment:
-        if not re.fullmatch(r"EXP-\d+", args.experiment):
-            parser.error("--experiment must be an ID such as EXP-03.")
-        runs = args.output_root / args.experiment
-        latest_run = max((path for path in runs.glob("*/*") if path.is_dir()), default=None)
-        if latest_run is None:
-            parser.error(f"No local run directory under {runs}.")
-        report_path = latest_run / "metrics.json"
-    if not report_path.is_file():
-        parser.error(f"No metrics report at {report_path}. A run must finish evaluation to create it.")
-    report = json.loads(report_path.read_text(encoding="utf-8"))
-    if "test" not in report:
-        parser.error("This report has no test results. Use a report from a run that completed test.")
 
-    url = urlsplit(report.get("wandb_url") or "")
-    path = url.path.strip("/").split("/")
-    if url.scheme != "https" or not url.netloc or len(path) != 4 or path[2] != "runs" or not all(path):
-        parser.error("The report must contain the URL of an existing W&B run.")
-    entity, project, _, run_id = path
+    if args.wandb_run:
+        reference = args.wandb_run
+        source = "wandb-summary.json"
+    else:
+        report_path = _local_report_path(args, parser)
+        if not report_path.is_file():
+            parser.error(f"No metrics report at {report_path}. A run must finish evaluation to create it.")
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        reference = report.get("wandb_url") or ""
+        source = report_path
+
+    try:
+        run_path = _run_path(reference)
+    except ValueError as error:
+        parser.error(str(error))
+    entity, project, run_id = run_path.split("/")
 
     import wandb
 
-    metrics = _final_metrics(report)
-    existing_run = wandb.Api().run(f"{entity}/{project}/{run_id}")
+    existing_run = wandb.Api().run(run_path)
+    if args.wandb_run:
+        metrics, gpu = _read_remote_summary(existing_run)
+    else:
+        metrics, gpu = _final_metrics(report), report.get("gpu")
+    if not any(key.startswith("test/") for key in metrics):
+        parser.error(f"{source} has no test results to restore.")
+
     history = existing_run.scan_history(keys=list(metrics))
     if any(all(row.get(key) == value for key, value in metrics.items()) for row in history):
         print(f"Final metrics already exist in W&B History: {existing_run.url}")
         return
 
     with wandb.init(entity=entity, project=project, id=run_id, resume="must", mode="online") as run:
-        log_final_results(run, report)
-        print(f"Published final metrics from {report_path} to {run.url}")
+        _publish_metrics(run, metrics, gpu)
+        print(f"Published final metrics from {source} to {run.url}")
 
 
 if __name__ == "__main__":
