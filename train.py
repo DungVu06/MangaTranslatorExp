@@ -11,6 +11,7 @@ from hydra.utils import instantiate
 from omegaconf import DictConfig, OmegaConf
 
 from src.data import inspect_splits
+from src.wandb_results import log_final_results
 
 
 def evaluate_split(annotations, predict, text_confidence, *, measure_time=False):
@@ -68,6 +69,10 @@ def main(cfg: DictConfig) -> None:
         )
 
     with context as run:
+        if run is not None:
+            run.define_metric("epoch", hidden=True)
+            run.define_metric("epoch_val/*", step_metric="epoch")
+            run.define_metric("loss/*", step_metric="epoch")
         checkpoint, hours, predict, extra_files = trainer.fit(cfg, output_dir=output, run=run)
         report = {
             "run_id": cfg.project.run_id, "model": cfg.model.name, "imgsz": cfg.model.imgsz,
@@ -85,11 +90,8 @@ def main(cfg: DictConfig) -> None:
         report_path = output / "metrics.json"
         report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(json.dumps(report, indent=2))
-        if run:
-            run.summary.update({"train_wall_hours": hours, "gpu": report["gpu"], **{
-                f"{split}/{name}": value
-                for split in splits for name, value in report[split].items()
-            }})
+        if run is not None:
+            log_final_results(run, report)
             if cfg.logger.mode == "online":
                 artifact = wandb.Artifact(f"{cfg.project.run_id}-detector", type="model")
                 for path in [checkpoint, report_path, output / ".hydra" / "config.yaml", *extra_files]:

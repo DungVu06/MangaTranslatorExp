@@ -31,7 +31,7 @@ Có thể bỏ qua cell W&B secret khi chạy `logger.mode=offline` hoặc `logg
 
 Bốn run mặc định dùng 30 epoch, batch 4 và seed 42. YOLO dùng letterbox, DEIMv2 dùng resize vuông theo pipeline HGNetv2. Cả hai dùng trọng số COCO và giảm augment trong lượt sàng lọc. EXP-02 giữ cấu hình của EXP-01 và đổi input. Khi GPU hết bộ nhớ, giảm `BATCH_SIZE` và ghi lại thay đổi.
 
-Trainer chọn checkpoint có mAP50–95 trên val cao nhất trong từng run. Evaluator dùng cùng các COCO JSON gốc để báo cáo mAP50–95, mAP50 và recall lớp text ở IoU 0.50, confidence 0.25. `EVALUATE_TEST = False` cho phép sàng lọc bằng val trước khi báo cáo test. Giờ train gồm validation trong vòng train. Các run DEIMv2 gửi loss và val mAP50–95 lên W&B sau mỗi epoch. Chỉ số test được gửi sau khi chấm xong.
+Trainer chọn checkpoint có mAP50–95 trên val cao nhất trong từng run. Evaluator dùng cùng các COCO JSON gốc để báo cáo mAP50–95, mAP50 và recall lớp text ở IoU 0.50, confidence 0.25. `EVALUATE_TEST = False` cho phép sàng lọc bằng val trước khi báo cáo test. Giờ train gồm validation trong vòng train. YOLO và DEIMv2 gửi `epoch_val/map50_95` và `epoch_val/map50` lên W&B theo trục `epoch`. Test được chấm một lần trên checkpoint đã chọn. Mỗi metric test có một điểm trong History và một giá trị trong Summary.
 
 Split test có số trang, thời gian dự đoán, thời gian chấm COCO, tổng thời gian và throughput. Thời gian dự đoán gồm đọc ảnh, tiền xử lý, inference và hậu xử lý với batch đã chọn. Tổng thời gian tính từ khi bắt đầu dự đoán tới khi chấm xong, sau khi tải model và đọc annotation JSON. Dùng throughput này để so các run trên cùng GPU và batch. Lấy p95 batch 1 trên máy đích khi benchmark deploy.
 
@@ -40,6 +40,18 @@ Kết quả nằm trong `/kaggle/working/manga-runs/<Run ID>/`, cùng checkpoint
 ```bash
 python train.py experiment=exp01 dataset=manga109_kaggle logger.mode=offline
 ```
+
+## Xem kết quả trên W&B
+
+So thời gian và độ chính xác test giữa các run trong bảng Runs. Thêm các cột `test/map50_95`, `test/recall_text`, `test/predict_avg_ms_per_page` và `train_wall_hours`. Dùng biểu đồ `epoch_val/map50_95` để xem đường học.
+
+Nếu run cũ đã có `metrics.json` nhưng thiếu điểm trong chart, dùng lệnh bên dưới với W&B SDK đã nâng cấp và key của cùng project. Lệnh kiểm tra History của run theo URL trong báo cáo và chỉ gửi nếu chưa có điểm với cùng bộ số liệu cuối.
+
+```bash
+python -m src.wandb_results --experiment EXP-03
+```
+
+`--experiment` dùng thư mục của lượt chạy mới nhất. Để gửi lại một lượt khác, truyền đường dẫn `metrics.json` trực tiếp. Nếu lượt mới nhất bị dừng trước khi chấm xong, cần có báo cáo của lượt đã hoàn tất để gửi số test.
 
 ## Thêm detector đầu tiên
 

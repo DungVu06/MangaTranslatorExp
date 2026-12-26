@@ -70,7 +70,12 @@ class UltralyticsTrainer:
         model = YOLO(cfg.model.weights)
         if run:
             def log_epoch(trainer):
-                run.log({"epoch": trainer.epoch + 1, **trainer.metrics})
+                scores = trainer.metrics
+                run.log({
+                    "epoch": trainer.epoch + 1,
+                    "epoch_val/map50_95": scores["metrics/mAP50-95(B)"],
+                    "epoch_val/map50": scores["metrics/mAP50(B)"],
+                })
             model.add_callback("on_fit_epoch_end", log_epoch)
         started = perf_counter()
         model.train(
@@ -98,7 +103,9 @@ class UltralyticsTrainer:
                 yield from detections(path_to_id[str(Path(result.path).resolve())],
                                       boxes.xyxy.tolist(), boxes.conf.tolist(), boxes.cls.tolist())
 
-        return checkpoint, hours, predict, [output_dir / "yolo" / "args.yaml"]
+        return checkpoint, hours, predict, [
+            output_dir / "yolo" / "args.yaml", output_dir / "yolo" / "results.csv",
+        ]
 
 
 def _deim_annotations(dataset, split, output):
@@ -126,9 +133,10 @@ def _log_deim_epochs(path, offset, run):
             if not line.endswith(b"\n"):
                 break
             row = json.loads(line)
-            metrics = {"epoch": row["epoch"] + 1, "loss": row.get("train_loss")}
-            if row.get("test_coco_eval_bbox"):
-                metrics["epoch_val/map50_95"] = row["test_coco_eval_bbox"][0]
+            metrics = {"epoch": row["epoch"] + 1, "loss/deimv2_train_total": row.get("train_loss")}
+            if scores := row.get("test_coco_eval_bbox"):
+                metrics["epoch_val/map50_95"] = scores[0]
+                metrics["epoch_val/map50"] = scores[1]
             run.log(metrics)
             offset = stream.tell()
     return offset
