@@ -31,7 +31,7 @@ Có thể bỏ qua cell W&B secret khi chạy `logger.mode=offline` hoặc `logg
 
 Bốn run mặc định dùng 30 epoch, batch 4 và seed 42. YOLO dùng letterbox, DEIMv2 dùng resize vuông theo pipeline HGNetv2. Cả hai dùng trọng số COCO và giảm augment trong lượt sàng lọc. EXP-02 giữ cấu hình của EXP-01 và đổi input. Khi GPU hết bộ nhớ, giảm `BATCH_SIZE` và ghi lại thay đổi.
 
-Trainer chọn checkpoint có mAP50–95 trên val cao nhất trong từng run. Evaluator dùng cùng các COCO JSON gốc để báo cáo mAP50–95, mAP50 và recall lớp text ở IoU 0.50, confidence 0.25. `EVALUATE_TEST = False` cho phép sàng lọc bằng val trước khi báo cáo test. Giờ train gồm validation trong vòng train. Các run DEIMv2 gửi đường cong theo epoch lên W&B sau khi tiến trình train hoàn tất.
+Trainer chọn checkpoint có mAP50–95 trên val cao nhất trong từng run. Evaluator dùng cùng các COCO JSON gốc để báo cáo mAP50–95, mAP50 và recall lớp text ở IoU 0.50, confidence 0.25. `EVALUATE_TEST = False` cho phép sàng lọc bằng val trước khi báo cáo test. Giờ train gồm validation trong vòng train. Các run DEIMv2 gửi loss và val mAP50–95 lên W&B sau mỗi epoch. Chỉ số test được gửi sau khi chấm xong.
 
 Split test có số trang, thời gian dự đoán, thời gian chấm COCO, tổng thời gian và throughput. Thời gian dự đoán gồm đọc ảnh, tiền xử lý, inference và hậu xử lý với batch đã chọn. Tổng thời gian tính từ khi bắt đầu dự đoán tới khi chấm xong, sau khi tải model và đọc annotation JSON. Dùng throughput này để so các run trên cùng GPU và batch. Lấy p95 batch 1 trên máy đích khi benchmark deploy.
 

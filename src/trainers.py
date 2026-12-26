@@ -116,6 +116,43 @@ def _deim_annotations(dataset, split, output):
     return target
 
 
+def _log_deim_epochs(path, offset, run):
+    if not path.is_file():
+        return offset
+
+    with path.open("rb") as stream:
+        stream.seek(offset)
+        while line := stream.readline():
+            if not line.endswith(b"\n"):
+                break
+            row = json.loads(line)
+            metrics = {"epoch": row["epoch"] + 1, "loss": row.get("train_loss")}
+            if row.get("test_coco_eval_bbox"):
+                metrics["epoch_val/map50_95"] = row["test_coco_eval_bbox"][0]
+            run.log(metrics)
+            offset = stream.tell()
+    return offset
+
+
+def _run_deim_training(command, *, cwd, epoch_log, run):
+    if run is None:
+        subprocess.run(command, cwd=cwd, check=True)
+        return
+
+    offset = 0
+    with subprocess.Popen(command, cwd=cwd) as process:
+        while True:
+            try:
+                exit_code = process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                offset = _log_deim_epochs(epoch_log, offset, run)
+            else:
+                _log_deim_epochs(epoch_log, offset, run)
+                break
+    if exit_code:
+        raise subprocess.CalledProcessError(exit_code, command)
+
+
 class DEIMv2Trainer:
     def __init__(self, epochs, batch_size, upstream_root):
         self.epochs = epochs
@@ -175,23 +212,16 @@ class DEIMv2Trainer:
         native_config = output_dir / "deimv2.yaml"
         native_config.write_text(yaml.safe_dump(native, sort_keys=False), encoding="utf-8")
         training_dir = output_dir / "deimv2"
+        epoch_log = training_dir / "log.txt"
         started = perf_counter()
-        subprocess.run(
+        _run_deim_training(
             [sys.executable, str(Path(__file__).with_name("deimv2_entrypoint.py").resolve()),
              "-c", str(native_config), "-t", str(weights),
              "--device", "cuda:0", "--seed", str(cfg.project.seed), "--use-amp",
              "--output-dir", str(training_dir)],
-            cwd=self.upstream_root, check=True,
+            cwd=self.upstream_root, epoch_log=epoch_log, run=run,
         )
         hours = (perf_counter() - started) / 3600
-        epoch_log = training_dir / "log.txt"
-        if run and epoch_log.is_file():
-            for line in epoch_log.read_text(encoding="utf-8").splitlines():
-                row = json.loads(line)
-                summary = {"epoch": row["epoch"] + 1, "loss": row.get("train_loss")}
-                if row.get("test_coco_eval_bbox"):
-                    summary["epoch_val/map50_95"] = row["test_coco_eval_bbox"][0]
-                run.log(summary)
         checkpoint = training_dir / "best_stg1.pth"
         if not checkpoint.is_file():
             raise FileNotFoundError(f"No best validation checkpoint was saved: {checkpoint}")
