@@ -1,0 +1,6 @@
+faster-coco-eval>=1.6.7
+tensorboard
+scipy
+calflops
+transformers>=4.57,<5
+gdown>=5,<6

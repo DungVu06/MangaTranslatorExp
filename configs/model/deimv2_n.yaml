@@ -1,0 +1,4 @@
+name: DEIMv2-N
+upstream_config: configs/deimv2/deimv2_hgnetv2_n_coco.yml
+weights_drive_id: 1G_Q80EVO4T7LZVPfHwZ3sT65FX5egp9K
+imgsz: 640

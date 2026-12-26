@@ -1,0 +1,4 @@
+name: DEIMv2-Pico
+upstream_config: configs/deimv2/deimv2_hgnetv2_pico_coco.yml
+weights_drive_id: 1PXpUxYSnQO-zJHtzrCPqQZ3KKatZwzFT
+imgsz: 640

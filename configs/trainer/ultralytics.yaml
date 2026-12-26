@@ -1,0 +1,3 @@
+_target_: src.trainers.UltralyticsTrainer
+epochs: 30
+batch_size: 4

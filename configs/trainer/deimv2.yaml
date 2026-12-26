@@ -1,0 +1,4 @@
+_target_: src.trainers.DEIMv2Trainer
+epochs: 30
+batch_size: 4
+upstream_root: ${oc.env:DEIMV2_ROOT,/kaggle/working/DEIMv2}

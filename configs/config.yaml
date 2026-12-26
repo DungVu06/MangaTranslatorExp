@@ -4,10 +4,16 @@ defaults:
   - trainer: none
   - logger: wandb
   - _self_
+  - experiment: null
 
 project:
   name: manga-detector-experiments
   seed: 42
+  run_id: custom
+
+evaluation:
+  test: true
+  text_confidence: 0.25
 
 output_root: outputs
 
@@ -15,7 +21,7 @@ hydra:
   job:
     chdir: false
   run:
-    dir: ${output_root}/${now:%Y-%m-%d}/${now:%H-%M-%S-%f}
+    dir: ${output_root}/${project.run_id}/${now:%Y-%m-%d}/${now:%H-%M-%S-%f}
   sweep:
     dir: ${output_root}/multirun/${now:%Y-%m-%d}/${now:%H-%M-%S-%f}
     subdir: ${hydra.job.num}

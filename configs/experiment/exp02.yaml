@@ -1,0 +1,8 @@
+# @package _global_
+defaults:
+  - override /model: yolo26n
+  - override /trainer: ultralytics
+project:
+  run_id: EXP-02
+model:
+  imgsz: 960
