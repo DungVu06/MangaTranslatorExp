@@ -4,7 +4,7 @@ Repo độc lập cho thí nghiệm detector Manga109. Hydra ghép các nhóm `d
 
 ## Chạy trên Kaggle
 
-Mở [notebook Manga109](kaggle/manga109_experiments.ipynb), gắn dataset Manga109, bật GPU và Internet. Chọn một Run ID và điền phiên bản dataset trong cell đầu. Notebook clone repo và cài dependencies của trainer đã chọn. Dùng commit SHA trong `REPO_REV` để lặp lại run.
+Mở [notebook Manga109](kaggle/manga109_experiments.ipynb), gắn dataset Manga109, bật GPU và Internet. Chạy setup một lần mỗi phiên, sau đó đổi `experiment=...` ở dòng CLI cuối cho mỗi run. Thêm `dataset.version=...` để lưu phiên bản dataset. Để lặp lại đúng một run, dùng commit train đã ghi trong W&B và commit DEIMv2 đã ghi cho các run DEIMv2.
 
 | Run ID | Preset | Model | Input |
 | --- | --- | --- | ---: |
@@ -13,7 +13,21 @@ Mở [notebook Manga109](kaggle/manga109_experiments.ipynb), gắn dataset Manga
 | EXP-03 | `exp03` | DEIMv2-Pico | 640 |
 | EXP-04 | `exp04` | DEIMv2-N | 640 |
 
-Chạy W&B online với Kaggle Secret `WANDB_API_KEY`. Nếu repo GitHub riêng tư, đặt `PRIVATE_REPO = True` và tạo secret `GITHUB_TOKEN` có quyền đọc repo.
+Chạy W&B online với Kaggle Secret `WANDB_API_KEY`. Nếu repo GitHub riêng tư, chạy cell Python dưới đây trước cell clone để cấu hình xác thực từ Kaggle Secret `GITHUB_TOKEN` có quyền đọc repo. Token nằm trong biến môi trường của phiên Kaggle.
+
+```python
+import os
+from pathlib import Path
+from kaggle_secrets import UserSecretsClient
+
+os.environ["MANGA_GIT_TOKEN"] = UserSecretsClient().get_secret("GITHUB_TOKEN")
+askpass = Path("/tmp/manga-git-askpass")
+askpass.write_text('#!/bin/sh\ncase "$1" in *Username*) echo x-access-token;; *) printenv MANGA_GIT_TOKEN;; esac\n')
+askpass.chmod(0o700)
+os.environ["GIT_ASKPASS"] = str(askpass)
+```
+
+Có thể bỏ qua cell W&B secret khi chạy `logger.mode=offline` hoặc `logger.mode=disabled`.
 
 Bốn run mặc định dùng 30 epoch, batch 4 và seed 42. YOLO dùng letterbox, DEIMv2 dùng resize vuông theo pipeline HGNetv2. Cả hai dùng trọng số COCO và giảm augment trong lượt sàng lọc. EXP-02 giữ cấu hình của EXP-01 và đổi input. Khi GPU hết bộ nhớ, giảm `BATCH_SIZE` và ghi lại thay đổi.
 

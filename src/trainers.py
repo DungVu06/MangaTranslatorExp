@@ -177,7 +177,8 @@ class DEIMv2Trainer:
         training_dir = output_dir / "deimv2"
         started = perf_counter()
         subprocess.run(
-            [sys.executable, "train.py", "-c", str(native_config), "-t", str(weights),
+            [sys.executable, str(Path(__file__).with_name("deimv2_entrypoint.py").resolve()),
+             "-c", str(native_config), "-t", str(weights),
              "--device", "cuda:0", "--seed", str(cfg.project.seed), "--use-amp",
              "--output-dir", str(training_dir)],
             cwd=self.upstream_root, check=True,
