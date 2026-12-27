@@ -1,0 +1,5 @@
+name: DEIMv2-Atto
+upstream_config: configs/deimv2/deimv2_hgnetv2_atto_coco.yml
+weights_drive_id: 18sRJXX3FBUigmGJ1y5Oo_DPC5C3JCgYc
+imgsz: 320
+postprocessor_top_queries: 200

@@ -45,7 +45,7 @@ def evaluate_split(annotations, predict, text_confidence, *, measure_time=False)
 @hydra.main(version_base="1.3", config_path="configs", config_name="config")
 def main(cfg: DictConfig) -> None:
     if not cfg.model.name or not cfg.trainer.get("_target_"):
-        raise ValueError("Select experiment=exp01, exp02, exp03 or exp04.")
+        raise ValueError("Select experiment=exp01 through exp08.")
 
     import torch
     from src.trainers import read_split

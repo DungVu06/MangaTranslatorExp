@@ -1,0 +1,3 @@
+name: YOLO26s
+weights: yolo26s.pt
+imgsz: 640

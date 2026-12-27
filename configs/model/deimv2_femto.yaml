@@ -1,0 +1,4 @@
+name: DEIMv2-Femto
+upstream_config: configs/deimv2/deimv2_hgnetv2_femto_coco.yml
+weights_drive_id: 16hh6l9Oln9TJng4V0_HNf_Z7uYb7feds
+imgsz: 416

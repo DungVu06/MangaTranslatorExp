@@ -71,12 +71,45 @@ def _read_remote_summary(run):
     return metrics, summary.get("gpu")
 
 
+def _missing_yolo_epoch_metrics(run):
+    names = {
+        "metrics/mAP50-95(B)": "epoch_val/map50_95",
+        "metrics/mAP50(B)": "epoch_val/map50",
+    }
+    configured_epochs = run.config.get("trainer", {}).get("epochs")
+    legacy_by_epoch = {}
+    recorded = set()
+    for row in run.scan_history():
+        epoch = row.get("epoch")
+        if type(epoch) not in (int, float) or not isfinite(epoch) or epoch < 1 or epoch % 1 != 0:
+            continue
+        if configured_epochs is not None and epoch > configured_epochs:
+            continue
+        epoch = int(epoch)
+        for legacy, canonical in names.items():
+            value = row.get(legacy)
+            if type(value) in (int, float) and isfinite(value):
+                legacy_by_epoch.setdefault(epoch, {})[canonical] = value
+            current = row.get(canonical)
+            if type(current) in (int, float) and isfinite(current):
+                recorded.add((epoch, canonical))
+
+    pending = []
+    for epoch, metrics in sorted(legacy_by_epoch.items()):
+        missing = {name: value for name, value in metrics.items() if (epoch, name) not in recorded}
+        if missing:
+            pending.append({"epoch": epoch, **missing})
+    return pending
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("report", nargs="?", type=Path, help="Path to the completed run's metrics.json")
     target.add_argument("--experiment", type=str.upper, help="Experiment ID, for example EXP-03")
     target.add_argument("--wandb-run", help="W&B run path, run URL, or wandb-summary.json link")
+    parser.add_argument("--epoch-history", action="store_true",
+                        help="Copy legacy YOLO epoch metrics to the shared epoch_val/* keys")
     parser.add_argument("--output-root", type=Path, default=Path("/kaggle/working/manga-runs"))
     args = parser.parse_args()
 
@@ -100,6 +133,19 @@ def main():
     import wandb
 
     existing_run = wandb.Api().run(run_path)
+    if args.epoch_history:
+        rows = _missing_yolo_epoch_metrics(existing_run)
+        if not rows:
+            print(f"No legacy YOLO epoch metrics to add: {existing_run.url}")
+            return
+        with wandb.init(entity=entity, project=project, id=run_id, resume="must", mode="online") as run:
+            run.define_metric("epoch", hidden=True)
+            run.define_metric("epoch_val/*", step_metric="epoch")
+            for row in rows:
+                run.log(row)
+            print(f"Published validation metrics for {len(rows)} epochs to {run.url}")
+        return
+
     if args.wandb_run:
         metrics, gpu = _read_remote_summary(existing_run)
     else:

@@ -202,6 +202,8 @@ class DEIMv2Trainer:
             "checkpoint_freq": self.epochs + 1,
             "DEIMCriterion": {"matcher": {"matcher_change_epoch": self.epochs}},
         }
+        if top_queries := cfg.model.get("postprocessor_top_queries"):
+            native["PostProcessor"] = {"num_top_queries": top_queries}
         for split, key, ops in [
             ("train", "train_dataloader", train_ops), ("val", "val_dataloader", resize_ops),
         ]:

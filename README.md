@@ -12,6 +12,10 @@ Mở [notebook Manga109](kaggle/manga109_experiments.ipynb), gắn dataset Manga
 | EXP-02 | `exp02` | YOLO26n | 960 |
 | EXP-03 | `exp03` | DEIMv2-Pico | 640 |
 | EXP-04 | `exp04` | DEIMv2-N | 640 |
+| EXP-05 | `exp05` | YOLO26s | 640 |
+| EXP-06 | `exp06` | DEIMv2-Femto | 416 |
+| EXP-07 | `exp07` | DEIMv2-Atto | 320 |
+| EXP-08 | `exp08` | NanoDet-Plus-m | 320 |
 
 Chạy W&B online với Kaggle Secret `WANDB_API_KEY`. Nếu repo GitHub riêng tư, chạy cell Python dưới đây trước cell clone để cấu hình xác thực từ Kaggle Secret `GITHUB_TOKEN` có quyền đọc repo. Token nằm trong biến môi trường của phiên Kaggle.
 
@@ -29,9 +33,11 @@ os.environ["GIT_ASKPASS"] = str(askpass)
 
 Có thể bỏ qua cell W&B secret khi chạy `logger.mode=offline` hoặc `logger.mode=disabled`.
 
-Bốn run mặc định dùng 30 epoch, batch 4 và seed 42. YOLO dùng letterbox, DEIMv2 dùng resize vuông theo pipeline HGNetv2. Cả hai dùng trọng số COCO và giảm augment trong lượt sàng lọc. EXP-02 giữ cấu hình của EXP-01 và đổi input. Khi GPU hết bộ nhớ, giảm `BATCH_SIZE` và ghi lại thay đổi.
+Các run mặc định dùng 30 epoch, batch 4 và seed 42. YOLO dùng letterbox, DEIMv2 dùng resize vuông theo pipeline HGNetv2. Cả hai dùng trọng số COCO và giảm augment trong lượt sàng lọc. EXP-02 giữ cấu hình của EXP-01 và đổi input. Khi GPU hết bộ nhớ, giảm `trainer.batch_size` và ghi lại thay đổi.
 
-Trainer chọn checkpoint có mAP50–95 trên val cao nhất trong từng run. Evaluator dùng cùng các COCO JSON gốc để báo cáo mAP50–95, mAP50 và recall lớp text ở IoU 0.50, confidence 0.25. `EVALUATE_TEST = False` cho phép sàng lọc bằng val trước khi báo cáo test. Giờ train gồm validation trong vòng train. YOLO và DEIMv2 gửi `epoch_val/map50_95` và `epoch_val/map50` lên W&B theo trục `epoch`. Test được chấm một lần trên checkpoint đã chọn. Mỗi metric test có một điểm trong History và một giá trị trong Summary.
+Trainer chọn checkpoint có mAP50–95 trên val cao nhất trong từng run. Evaluator dùng cùng các COCO JSON gốc để báo cáo mAP50–95, mAP50 và recall lớp text ở IoU 0.50, confidence 0.25. `evaluation.test=false` cho phép sàng lọc bằng val trước khi báo cáo test. Giờ train gồm validation trong vòng train. YOLO và DEIMv2 gửi `epoch_val/map50_95` và `epoch_val/map50` lên W&B theo trục `epoch`. Test được chấm một lần trên checkpoint đã chọn. Mỗi metric test có một điểm trong History và một giá trị trong Summary.
+
+EXP-08 fine-tune NanoDet-Plus-m từ trọng số COCO bằng vòng lặp PyTorch. NanoDet dùng resize vuông, chuẩn hóa ảnh và NMS mặc định của NanoDet (score floor 0.05, tối đa 100 detection mỗi trang), rồi chấm bằng evaluator COCO chung. File `nanodet_best.pth` là checkpoint có val mAP50–95 cao nhất.
 
 Split test có số trang, thời gian dự đoán, thời gian chấm COCO, tổng thời gian và throughput. Thời gian dự đoán gồm đọc ảnh, tiền xử lý, inference và hậu xử lý với batch đã chọn. Tổng thời gian tính từ khi bắt đầu dự đoán tới khi chấm xong, sau khi tải model và đọc annotation JSON. Dùng throughput này để so các run trên cùng GPU và batch. Lấy p95 batch 1 trên máy đích khi benchmark deploy.
 
@@ -57,6 +63,12 @@ Nếu file local đã mất, truyền đường dẫn run, URL của run hoặc 
 
 ```bash
 python -m src.wandb_results --wandb-run ENTITY/PROJECT/RUN_ID
+```
+
+Để đưa các run YOLO cũ vào chart `epoch_val/*`, gửi lại lịch sử val đã có trên W&B sang các key chung. Lệnh giữ nguyên epoch và chỉ bổ sung những điểm còn thiếu.
+
+```bash
+python -m src.wandb_results --wandb-run ENTITY/PROJECT/RUN_ID --epoch-history
 ```
 
 ## Thêm detector đầu tiên

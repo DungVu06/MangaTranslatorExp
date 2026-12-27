@@ -1,0 +1,5 @@
+_target_: src.nanodet_trainer.NanoDetTrainer
+epochs: 30
+batch_size: 4
+learning_rate: 0.0003
+upstream_root: ${oc.env:NANODET_ROOT,/kaggle/working/nanodet}

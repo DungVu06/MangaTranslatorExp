@@ -1,0 +1,6 @@
+# @package _global_
+defaults:
+  - override /model: nanodet_plus_m
+  - override /trainer: nanodet
+project:
+  run_id: EXP-08
