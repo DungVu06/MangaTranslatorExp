@@ -1,4 +1,5 @@
 name: NanoDet-Plus-m
+upstream_revision: be9b4a9001d7f9b6fc89c2df31ae8d428e35b4f0
 upstream_config: config/nanodet-plus-m_320.yml
 weights_drive_id: 1Dq0cTIdJDUhQxJe45z6rWncbZmOyh1Tv
 imgsz: 320

@@ -37,7 +37,7 @@ Các run mặc định dùng 30 epoch, batch 4 và seed 42. YOLO dùng letterbox
 
 Trainer chọn checkpoint có mAP50–95 trên val cao nhất trong từng run. Evaluator dùng cùng các COCO JSON gốc để báo cáo mAP50–95, mAP50 và recall lớp text ở IoU 0.50, confidence 0.25. `evaluation.test=false` cho phép sàng lọc bằng val trước khi báo cáo test. Giờ train gồm validation trong vòng train. YOLO và DEIMv2 gửi `epoch_val/map50_95` và `epoch_val/map50` lên W&B theo trục `epoch`. Test được chấm một lần trên checkpoint đã chọn. Mỗi metric test có một điểm trong History và một giá trị trong Summary.
 
-EXP-08 fine-tune NanoDet-Plus-m từ trọng số COCO bằng vòng lặp PyTorch. NanoDet dùng resize vuông, chuẩn hóa ảnh và NMS mặc định của NanoDet (score floor 0.05, tối đa 100 detection mỗi trang), rồi chấm bằng evaluator COCO chung. File `nanodet_best.pth` là checkpoint có val mAP50–95 cao nhất.
+EXP-08 tự checkout mã nguồn NanoDet khi thiếu config upstream và cần Internet ở lần chạy đầu. Cell cài dependencies trong notebook cài `requirements-nanodet.txt`. EXP-08 fine-tune NanoDet-Plus-m từ trọng số COCO bằng vòng lặp PyTorch. NanoDet dùng resize vuông, chuẩn hóa ảnh và NMS mặc định của NanoDet (score floor 0.05, tối đa 100 detection mỗi trang), rồi chấm bằng evaluator COCO chung. File `nanodet_best.pth` là checkpoint có val mAP50–95 cao nhất.
 
 Split test có số trang, thời gian dự đoán, thời gian chấm COCO, tổng thời gian và throughput. Thời gian dự đoán gồm đọc ảnh, tiền xử lý, inference và hậu xử lý với batch đã chọn. Tổng thời gian tính từ khi bắt đầu dự đoán tới khi chấm xong, sau khi tải model và đọc annotation JSON. Dùng throughput này để so các run trên cùng GPU và batch. Lấy p95 batch 1 trên máy đích khi benchmark deploy.
 

@@ -1,6 +1,7 @@
 """Train NanoDet-Plus using its upstream model, dataset and postprocessor."""
 from contextlib import redirect_stdout
 import io
+import os
 from pathlib import Path
 import random
 import subprocess
@@ -11,6 +12,34 @@ import yaml
 
 from src.evaluation import detections, evaluate_coco
 from src.trainers import read_split
+
+
+NANODET_URL = "https://github.com/RangiLyu/nanodet.git"
+
+
+def _ensure_checkout(root, relative_config, revision):
+    config = root / relative_config
+    if config.is_file():
+        return config
+
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    env.pop("GIT_ASKPASS", None)
+    if not (root / ".git").exists():
+        print(f"Cloning NanoDet into {root}", flush=True)
+        root.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "clone", "--no-checkout", NANODET_URL, str(root)], env=env, check=True)
+
+    revision_available = subprocess.run(
+        ["git", "cat-file", "-e", f"{revision}^{{commit}}"], cwd=root,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env,
+    )
+    if revision_available.returncode:
+        subprocess.run(["git", "fetch", "--depth", "1", NANODET_URL, revision],
+                       cwd=root, env=env, check=True)
+    subprocess.run(["git", "checkout", "--detach", revision], cwd=root, env=env, check=True)
+    if not config.is_file():
+        raise FileNotFoundError(f"NanoDet checkout {revision} is missing {config}")
+    return config
 
 
 def _training_batch(samples):
@@ -83,11 +112,9 @@ class NanoDetTrainer:
         import gdown
         import numpy as np
         import torch
-        from omegaconf import OmegaConf
-
-        upstream_config = self.upstream_root / cfg.model.upstream_config
-        if not upstream_config.is_file():
-            raise FileNotFoundError(f"Clone NanoDet first. Config missing: {upstream_config}")
+        upstream_config = _ensure_checkout(
+            self.upstream_root, cfg.model.upstream_config, cfg.model.upstream_revision,
+        )
         revision = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=self.upstream_root, text=True,
         ).strip()
@@ -95,6 +122,7 @@ class NanoDetTrainer:
         from nanodet.data.dataset import build_dataset
         from nanodet.data.transform import Pipeline
         from nanodet.model.arch import build_model
+        from nanodet.util.config import CfgNode
 
         if run is not None:
             run.config.update({"nanodet_revision": revision})
